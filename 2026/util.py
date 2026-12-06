@@ -6,16 +6,13 @@ import platform
 import re
 import subprocess
 from collections import deque
+from collections.abc import Callable, Iterable, Iterator, Sequence
 from copy import deepcopy
 from typing import (
     Any,
-    Callable,
-    Iterable,
-    Iterator,
     Literal,
     Protocol,
     Self,
-    Sequence,
     assert_never,
     cast,
     overload,
@@ -91,7 +88,7 @@ class Grid[T]:
         match coord:
             case Vec2(x, y):
                 return self.is_inside((x, y))
-            case int(x), int(y):
+            case int(_), int(_):
                 return self.is_inside(coord)
             case coord:
                 assert_never(coord)
@@ -167,10 +164,14 @@ class Grid[T]:
                 x_start = x.start if x.start is not None else 0
                 x_stop = x.stop if x.stop is not None else self.cols
                 x_step = x.step if x.step is not None else 1
+                if x_step < 0:
+                    x_start, x_stop = x_stop - 1, x_start - 1
 
                 y_start = y.start if y.start is not None else 0
                 y_stop = y.stop if y.stop is not None else self.rows
                 y_step = y.step if y.step is not None else 1
+                if y_step < 0:
+                    y_start, y_stop = y_stop - 1, y_start - 1
 
                 return Grid[T].from_2d_list(
                     [
@@ -384,7 +385,7 @@ class Grid[T]:
 
         return True
 
-    def mirror(self, axis: Literal["x"] | Literal["y"]) -> Grid[T]:
+    def mirror(self, axis: Literal["x", "y"]) -> Grid[T]:
         match axis:
             case "x":
                 return self[:, ::-1]
@@ -574,8 +575,8 @@ class Vec2[T: int | float]:
     def __init__(self, x: T | tuple[T, T], y: T | None = None):
         match (x, y):
             case ((xx, yy), None):
-                self.__x: T = xx
-                self.__y: T = yy
+                self.__x: T = cast(T, xx)
+                self.__y: T = cast(T, yy)
             case (x, y):
                 self.__x: T = cast(T, x)
                 self.__y: T = cast(T, y)
@@ -593,19 +594,19 @@ class Vec2[T: int | float]:
         return self.__y
 
     def __add__(self, other: Vec2[T]) -> Vec2[T]:
-        return Vec2(self.__x + other.__x, self.__y + other.__y)
+        return Vec2(self.__x + other.__x, self.__y + other.__y)  # ty: ignore[unsupported-operator]
 
     def __sub__(self, other: Vec2[T]) -> Vec2[T]:
-        return Vec2(self.__x - other.__x, self.__y - other.__y)
+        return Vec2(self.__x - other.__x, self.__y - other.__y)  # ty: ignore[unsupported-operator]
 
     def __mul__(self, other: Vec2[T]) -> Vec2[T]:
-        return Vec2(self.__x * other.__x, self.__y * other.__y)
+        return Vec2(self.__x * other.__x, self.__y * other.__y)  # ty: ignore[unsupported-operator]
 
     def __div__(self, other: Vec2[T]) -> Vec2[float]:
-        return Vec2(self.__x / other.__x, self.__y / other.__y)
+        return Vec2(self.__x / other.__x, self.__y / other.__y)  # ty: ignore[unsupported-operator]
 
     def __floordiv__(self, other: Vec2[T]) -> Vec2[T]:
-        return Vec2(self.__x // other.__x, self.__y // other.__y)
+        return Vec2(self.__x // other.__x, self.__y // other.__y)  # ty: ignore[unsupported-operator]
 
     def __lt__(self, other: Vec2[T]) -> bool:
         return self.to_tuple() < other.to_tuple()
@@ -665,15 +666,15 @@ class Vec2[T: int | float]:
 
     def rot_r(self, y_down: bool = True) -> Vec2[T]:
         if not y_down:
-            return Vec2(self.y, -self.x)
+            return Vec2(self.y, -self.x)  # ty: ignore[invalid-explicit-return]
 
-        return Vec2(-self.y, self.x)
+        return Vec2(-self.y, self.x)  # ty: ignore[invalid-explicit-return]
 
     def rot_l(self, y_down: bool = True) -> Vec2[T]:
         if not y_down:
-            return Vec2(-self.y, self.x)
+            return Vec2(-self.y, self.x)  # ty: ignore[invalid-explicit-return]
 
-        return Vec2(self.y, -self.x)
+        return Vec2(self.y, -self.x)  # ty: ignore[invalid-explicit-return]
 
     @staticmethod
     def delta_4() -> tuple[Vec2[int], ...]:
@@ -712,22 +713,22 @@ class Vec3[T: int | float]:
         return self.__z
 
     def __add__(self, other: Vec3[T]) -> Vec3[T]:
-        return Vec3(self.__x + other.__x, self.__y + other.__y, self.__z + other.__z)
+        return Vec3(self.__x + other.__x, self.__y + other.__y, self.__z + other.__z)  # ty: ignore[unsupported-operator]
 
     def __sub__(self, other: Vec3[T]) -> Vec3[T]:
-        return Vec3(self.__x - other.__x, self.__y - other.__y, self.__z - other.__z)
+        return Vec3(self.__x - other.__x, self.__y - other.__y, self.__z - other.__z)  # ty: ignore[unsupported-operator]
 
     def __neg__(self) -> Vec3[T]:
-        return Vec3(-self.__x, -self.__y, -self.__z)
+        return Vec3(-self.__x, -self.__y, -self.__z)  # ty: ignore[invalid-explicit-return]
 
     def __mul__(self, other: Vec3[T]) -> Vec3[T]:
-        return Vec3(self.__x * other.__x, self.__y * other.__y, self.__z * other.__z)
+        return Vec3(self.__x * other.__x, self.__y * other.__y, self.__z * other.__z)  # ty: ignore[unsupported-operator]
 
     def __div__(self, other: Vec3[T]) -> Vec3[float]:
-        return Vec3(self.__x / other.__x, self.__y / other.__y, self.__z / other.__z)
+        return Vec3(self.__x / other.__x, self.__y / other.__y, self.__z / other.__z)  # ty: ignore[unsupported-operator]
 
     def __floordiv__(self, other: Vec3[T]) -> Vec3[T]:
-        return Vec3(self.__x // other.__x, self.__y // other.__y, self.__z // other.__z)
+        return Vec3(self.__x // other.__x, self.__y // other.__y, self.__z // other.__z)  # ty: ignore[unsupported-operator]
 
     def __lt__(self, other: Vec3[T]) -> bool:
         return self.to_tuple() < other.to_tuple()
@@ -792,7 +793,7 @@ def sign[T: int | float](a: T) -> int:
 
 
 def spaceship[T: int | float](a: T, b: T) -> int:
-    return sign(a - b)
+    return sign(a - b)  # ty: ignore[unsupported-operator]
 
 
 def chunk[T](
