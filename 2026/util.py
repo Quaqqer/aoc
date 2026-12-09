@@ -976,6 +976,12 @@ class UnionFind[T]:
             if self.__rank[l] == self.__rank[r]:
                 self.__rank[l] += 1
 
+    def copy(self) -> UnionFind[T]:
+        uf = UnionFind()
+        uf.__parent = self.__parent.copy()
+        uf.__rank = self.__rank.copy()
+        return uf
+
 
 def copy(text: str):
     system = platform.system()
