@@ -1,19 +1,11 @@
 # 6   00:08:41   01:12:45
 # what a delta
 
-import functools
-import itertools
 import math
-import random
-import re
-from collections import Counter, defaultdict, deque
-from copy import copy, deepcopy
-from dataclasses import dataclass
-from random import sample
+from collections import defaultdict
 
-import util
 from aocd.models import Puzzle
-from util import Grid, Vec2, Vec3, cpp, ints
+from util import Grid, Vec2
 
 puzzle = Puzzle(2026, int("06"))
 
@@ -41,7 +33,7 @@ def solve_a(input: str):
     return next(iter(edges))
 
 
-def make_grid(input: str) -> Grid | None:
+def make_grid(input: str) -> Grid[str] | None:
     edges = defaultdict[str, set[str]](set)
 
     for line in input.splitlines():
@@ -56,9 +48,9 @@ def make_grid(input: str) -> Grid | None:
 
     corners = {u for u, vs in edges.items() if len(vs) < 3}
     first = corners.pop()
-    g = Grid.new_fill(str, w, w)
+    g = Grid[str].new_fill(str, w, w)
 
-    positions = {}
+    positions: dict[str, tuple[int, int]] = {}
     g[0, 0] = first
     x, y = edges[first]
     g[0, 1] = x
@@ -70,7 +62,7 @@ def make_grid(input: str) -> Grid | None:
     q = {g[0, 1], g[1, 0]}
 
     def try_place(u: str) -> bool:
-        candidate_lists = []
+        candidate_lists: list[set[tuple[int, int]]] = []
         for v in edges[u]:
             if v in positions:
                 candidate_lists.append(
@@ -104,7 +96,7 @@ def make_grid(input: str) -> Grid | None:
             return g
 
 
-def verify(g: Grid[str]) -> Vec2 | None:
+def verify(g: Grid[str]) -> Vec2[int] | None:
     (x,) = g.find_value("1")
     (y,) = g.find_value("2")
     (z,) = g.find_value("3")

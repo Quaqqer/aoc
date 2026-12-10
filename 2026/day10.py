@@ -62,7 +62,6 @@ def search_b(g: Grid[str], robo_dict: dict[Vec2[int], Vec2[int]]) -> int:
         _heur, cost, robots = q.pop()
 
         if robots == robo_goals:
-            print(cost)
             return cost
 
         for d in Vec2.delta_4():

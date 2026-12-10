@@ -176,7 +176,7 @@ def solve(input: str, part_b: bool):
                 if len(new) == 1:
                     unify(p)
 
-    print_grid(g)
+    # print_grid(g)
     return score(g)
 
 

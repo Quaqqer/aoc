@@ -31,7 +31,7 @@ def solve(input: str, add_start: int = 0):
     (pass_len,) = ints(lines[2])
     pass_start += add_start - 1  # Remove 1 offset
 
-    def find_letter(i: int):
+    def find_letter(i: int) -> str:
         if i < len(seed):
             return seed[i]
 

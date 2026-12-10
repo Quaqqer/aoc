@@ -7,16 +7,17 @@ import re
 import subprocess
 from collections import deque
 from collections.abc import Callable, Iterable, Iterator, Sequence
-from copy import deepcopy
 from typing import (
-    Any,
     Literal,
     Protocol,
     Self,
     assert_never,
     cast,
     overload,
+    override,
 )
+
+type IntSlice = slice[int | None, int | None, int | None]
 
 
 class SupportsLT(Protocol):
@@ -43,15 +44,16 @@ class Grid[T]:
     """A 2D grid of type T"""
 
     def __init__(self, cols: int, rows: int, _grid: list[list[T]]):
-        self._cols = cols
-        self._rows = rows
+        self._cols: int = cols
+        self._rows: int = rows
         # Index by _grid[y][x]
-        self._grid = _grid
+        self._grid: list[list[T]] = _grid
         self._hash: int | None = None
 
     def copy(self) -> Grid[T]:
-        return Grid(cols=self._cols, rows=self._rows, _grid=deepcopy(self._grid))
+        return Grid(cols=self._cols, rows=self._rows, _grid=[r[:] for r in self._grid])
 
+    @override
     def __repr__(self) -> str:
         is_strs = all(isinstance(self[x, y], str) for x, y in self.coords())
         return "\n".join(
@@ -129,7 +131,8 @@ class Grid[T]:
     def __getitem__(self, index: tuple[slice, slice]) -> Grid[T]: ...
 
     def __getitem__(
-        self, index: tuple[int | slice, int | slice] | Vec2[int]
+        self,
+        index: tuple[int | IntSlice, int | IntSlice] | Vec2[int],
     ) -> T | list[T] | Grid[T]:
         """Get values in the grid
 
@@ -141,19 +144,22 @@ class Grid[T]:
                 return self._grid[y][x]
             case Vec2(x, y):
                 return self._grid[y][x]
-            case x, int(y) if isinstance(x, slice):  # pyright: ignore[reportUnnecessaryIsInstance]
+            case x, int(y):
+                assert isinstance(x, slice)
                 x_start = x.start if x.start is not None else 0
                 x_stop = x.stop if x.stop is not None else self.cols
                 x_step = x.step if x.step is not None else 1
 
                 return [self._grid[y][xx] for xx in range(x_start, x_stop, x_step)]
-            case int(x), y if isinstance(y, slice):  # pyright: ignore[reportUnnecessaryIsInstance]
+            case int(x), y:
+                assert isinstance(y, slice)
                 y_start = y.start if y.start is not None else 0
                 y_stop = y.stop if y.stop is not None else self.rows
                 y_step = y.step if y.step is not None else 1
 
                 return [self._grid[yy][x] for yy in range(y_start, y_stop, y_step)]
-            case x, y if isinstance(x, slice) and isinstance(y, slice):
+            case x, y:
+                assert isinstance(x, slice) and isinstance(y, slice)
                 x_start = x.start if x.start is not None else 0
                 x_stop = x.stop if x.stop is not None else self.cols
                 x_step = x.step if x.step is not None else 1
@@ -172,11 +178,11 @@ class Grid[T]:
                         for yy in range(y_start, y_stop, y_step)
                     ],
                 )
-            case _:
-                raise Exception("Invalid arguments")
+            case args:
+                assert_never(args)
 
     def __setitem__(
-        self, index: tuple[int | slice, int | slice] | Vec2[int], v: T
+        self, index: tuple[int | IntSlice, int | IntSlice] | Vec2[int], v: T
     ) -> None:
         """Set an item in the grid
 
@@ -191,21 +197,24 @@ class Grid[T]:
                 self._set(x, y, v)
             case Vec2(x, y):
                 self._set(x, y, v)
-            case x, int(y) if isinstance(x, slice):  # pyright: ignore[reportUnnecessaryIsInstance]
+            case x, int(y):
+                assert isinstance(x, slice)
                 x_start = x.start if x.start is not None else 0
                 x_stop = x.stop if x.stop is not None else self.cols
                 x_step = x.step if x.step is not None else 1
 
                 for xx in range(x_start, x_stop, x_step):
                     self._set(xx, y, v)
-            case int(x), y if isinstance(y, slice):  # pyright: ignore[reportUnnecessaryIsInstance]
+            case int(x), y:
+                assert isinstance(y, slice)
                 y_start = y.start if y.start is not None else 0
                 y_stop = y.stop if y.stop is not None else self.rows
                 y_step = y.step if y.step is not None else 1
 
                 for yy in range(y_start, y_stop, y_step):
                     self._set(x, yy, v)
-            case x, y if isinstance(x, slice) and isinstance(y, slice):
+            case x, y:
+                assert isinstance(x, slice) and isinstance(y, slice)
                 x_start = x.start if x.start is not None else 0
                 x_stop = x.stop if x.stop is not None else self.cols
                 x_step = x.step if x.step is not None else 1
@@ -217,8 +226,8 @@ class Grid[T]:
                 for xx in range(x_start, x_stop, x_step):
                     for yy in range(y_start, y_stop, y_step):
                         self._set(xx, yy, v)
-            case _:
-                raise Exception("Invalid arguments")
+            case args:
+                assert_never(args)
 
     def map[U](self, fn: Callable[[T], U]) -> Grid[U]:
         return Grid(
@@ -356,12 +365,14 @@ class Grid[T]:
     def __iter__(self):
         return self.coords()
 
+    @override
     def __hash__(self) -> int:
         if self._hash is not None:
             return self._hash
         self._hash = hash(tuple(tuple(c for c in r) for r in self._grid))
         return self._hash
 
+    @override
     def __eq__(self, other: object):
         if self is other:
             return True
@@ -463,8 +474,8 @@ class Range:
 
     def __init__(self, start: int, end: int):
         assert start < end
-        self.start = start
-        self.end = end
+        self.start: int = start
+        self.end: int = end
 
     def overlap(self, other: Range) -> Range | None:
         ostart = max(self.start, other.start)
@@ -479,6 +490,7 @@ class Range:
     def __sub__(self, v: int) -> Range:
         return self + (-v)
 
+    @override
     def __repr__(self) -> str:
         return f"{self.start}..{self.end}"
 
@@ -587,19 +599,19 @@ class Vec2[T: int | float]:
         return self.__y
 
     def __add__(self, other: Vec2[T]) -> Vec2[T]:
-        return Vec2(self.__x + other.__x, self.__y + other.__y)  # ty: ignore[unsupported-operator]
+        return Vec2(self.__x + other.__x, self.__y + other.__y)  # pyright: ignore[reportReturnType]
 
     def __sub__(self, other: Vec2[T]) -> Vec2[T]:
-        return Vec2(self.__x - other.__x, self.__y - other.__y)  # ty: ignore[unsupported-operator]
+        return Vec2(self.__x - other.__x, self.__y - other.__y)  # pyright: ignore[reportReturnType]
 
     def __mul__(self, other: Vec2[T]) -> Vec2[T]:
-        return Vec2(self.__x * other.__x, self.__y * other.__y)  # ty: ignore[unsupported-operator]
+        return Vec2(self.__x * other.__x, self.__y * other.__y)  # pyright: ignore[reportReturnType]
 
     def __div__(self, other: Vec2[T]) -> Vec2[float]:
-        return Vec2(self.__x / other.__x, self.__y / other.__y)  # ty: ignore[unsupported-operator]
+        return Vec2(self.__x / other.__x, self.__y / other.__y)
 
-    def __floordiv__(self, other: Vec2[T]) -> Vec2[T]:
-        return Vec2(self.__x // other.__x, self.__y // other.__y)  # ty: ignore[unsupported-operator]
+    def __floordiv__(self, other: Vec2[int]) -> Vec2[int]:
+        return Vec2(self.__x // other.__x, self.__y // other.__y)  # pyright: ignore[reportReturnType]
 
     def __lt__(self, other: Vec2[T]) -> bool:
         return self.to_tuple() < other.to_tuple()
@@ -607,12 +619,14 @@ class Vec2[T: int | float]:
     def __le__(self, other: Vec2[T]) -> bool:
         return self.to_tuple() <= other.to_tuple()
 
+    @override
     def __eq__(self, other: object) -> bool:
         if not isinstance(other, Vec2):
             return False
 
         return self.to_tuple() == other.to_tuple()
 
+    @override
     def __ne__(self, other: object) -> bool:
         return not (self == other)
 
@@ -625,9 +639,11 @@ class Vec2[T: int | float]:
     def __abs__(self) -> Vec2[T]:
         return Vec2(cast(T, abs(self.__x)), cast(T, abs(self.__y)))
 
+    @override
     def __hash__(self) -> int:
         return hash(self.to_tuple())
 
+    @override
     def __repr__(self) -> str:
         return f"Vec2({self.__x}, {self.__y})"
 
@@ -659,15 +675,15 @@ class Vec2[T: int | float]:
 
     def rot_r(self, y_down: bool = True) -> Vec2[T]:
         if not y_down:
-            return Vec2(self.y, -self.x)  # ty: ignore[invalid-explicit-return]
+            return Vec2(self.y, -self.x)  # pyright: ignore[reportReturnType]
 
-        return Vec2(-self.y, self.x)  # ty: ignore[invalid-explicit-return]
+        return Vec2(-self.y, self.x)  # pyright: ignore[reportReturnType]
 
     def rot_l(self, y_down: bool = True) -> Vec2[T]:
         if not y_down:
-            return Vec2(-self.y, self.x)  # ty: ignore[invalid-explicit-return]
+            return Vec2(-self.y, self.x)  # pyright: ignore[reportReturnType]
 
-        return Vec2(self.y, -self.x)  # ty: ignore[invalid-explicit-return]
+        return Vec2(self.y, -self.x)  # pyright: ignore[reportReturnType]
 
     @staticmethod
     def delta_4() -> tuple[Vec2[int], ...]:
@@ -706,22 +722,22 @@ class Vec3[T: int | float]:
         return self.__z
 
     def __add__(self, other: Vec3[T]) -> Vec3[T]:
-        return Vec3(self.__x + other.__x, self.__y + other.__y, self.__z + other.__z)  # ty: ignore[unsupported-operator]
+        return Vec3(self.__x + other.__x, self.__y + other.__y, self.__z + other.__z)  # pyright: ignore[reportReturnType]
 
     def __sub__(self, other: Vec3[T]) -> Vec3[T]:
-        return Vec3(self.__x - other.__x, self.__y - other.__y, self.__z - other.__z)  # ty: ignore[unsupported-operator]
+        return Vec3(self.__x - other.__x, self.__y - other.__y, self.__z - other.__z)  # pyright: ignore[reportReturnType]
 
     def __neg__(self) -> Vec3[T]:
-        return Vec3(-self.__x, -self.__y, -self.__z)  # ty: ignore[invalid-explicit-return]
+        return Vec3(-self.__x, -self.__y, -self.__z)  # pyright: ignore[reportReturnType]
 
     def __mul__(self, other: Vec3[T]) -> Vec3[T]:
-        return Vec3(self.__x * other.__x, self.__y * other.__y, self.__z * other.__z)  # ty: ignore[unsupported-operator]
+        return Vec3(self.__x * other.__x, self.__y * other.__y, self.__z * other.__z)  # pyright: ignore[reportReturnType]
 
     def __div__(self, other: Vec3[T]) -> Vec3[float]:
-        return Vec3(self.__x / other.__x, self.__y / other.__y, self.__z / other.__z)  # ty: ignore[unsupported-operator]
+        return Vec3(self.__x / other.__x, self.__y / other.__y, self.__z / other.__z)
 
-    def __floordiv__(self, other: Vec3[T]) -> Vec3[T]:
-        return Vec3(self.__x // other.__x, self.__y // other.__y, self.__z // other.__z)  # ty: ignore[unsupported-operator]
+    def __floordiv__(self, other: Vec3[int]) -> Vec3[int]:
+        return Vec3(self.__x // other.__x, self.__y // other.__y, self.__z // other.__z)  # pyright: ignore[reportReturnType]
 
     def __lt__(self, other: Vec3[T]) -> bool:
         return self.to_tuple() < other.to_tuple()
@@ -729,12 +745,14 @@ class Vec3[T: int | float]:
     def __le__(self, other: Vec3[T]) -> bool:
         return self.to_tuple() <= other.to_tuple()
 
+    @override
     def __eq__(self, other: object) -> bool:
         if not isinstance(other, Vec3):
             return False
 
         return self.to_tuple() == other.to_tuple()
 
+    @override
     def __ne__(self, other: object) -> bool:
         return not (self == other)
 
@@ -747,9 +765,11 @@ class Vec3[T: int | float]:
     def __abs__(self) -> Vec3[float]:
         return Vec3(abs(self.__x), abs(self.__y), abs(self.__z))
 
+    @override
     def __hash__(self) -> int:
         return hash(self.to_tuple())
 
+    @override
     def __repr__(self) -> str:
         return f"Vec3({self.__x}, {self.__y}, {self.__z})"
 
@@ -777,7 +797,7 @@ class Vec3[T: int | float]:
         )
 
 
-def sign[T: int | float](a: T) -> int:
+def sign(a: float) -> int:
     if a < 0:
         return -1
     if a > 0:
@@ -807,7 +827,7 @@ def chunk[T](
                 l.clear()
         except StopIteration:
             if throw_on_cut and l != []:
-                raise Exception("Could not split iterable into equal sized chunks")
+                raise RuntimeError("Could not split iterable into equal sized chunks")
             break
 
 
@@ -822,7 +842,7 @@ def sliding_window[T](iterable: Iterable[T], size: int) -> Iterable[tuple[T, ...
             window.append(v)
 
             if len(window) > size:
-                window.popleft()
+                _ = window.popleft()
 
             if len(window) == size:
                 yield tuple(window)
@@ -844,6 +864,7 @@ class Heap[T: SupportsLT]:
     def __bool__(self) -> bool:
         return len(self.__queue) != 0
 
+    @override
     def __repr__(self) -> str:
         if self.__queue:
             return f"Heap([{self.__queue[0]}])"
@@ -855,11 +876,12 @@ class Mat:
     """A matrix superior to numpy because it doesn't overflow"""
 
     def __init__(self, values: list[list[int]]):
-        self.values = values
+        self.values: list[list[int]] = values
 
-        self.rows = len(self.values)
-        self.cols = len(self.values[0])
+        self.rows: int = len(self.values)
+        self.cols: int = len(self.values[0])
 
+    @override
     def __repr__(self) -> str:
         col_widths = [
             max(len(str(self[y, x])) for y in range(self.rows))
@@ -970,7 +992,7 @@ class UnionFind[T]:
                 self.__rank[l] += 1
 
     def copy(self) -> UnionFind[T]:
-        uf = UnionFind()
+        uf = UnionFind[T]()
         uf.__parent = self.__parent.copy()
         uf.__rank = self.__rank.copy()
         return uf
@@ -982,16 +1004,17 @@ def copy(text: str):
         case "Darwin":
             p = subprocess.Popen(["pbcopy"], stdin=subprocess.PIPE)
             _, _ = p.communicate(input=text.encode("utf-8"))
-            p.wait()
+            _ = p.wait()
         case "Linux":
             p = subprocess.Popen(["wl-copy"], stdin=subprocess.PIPE)
             _, _ = p.communicate(input=text.encode("utf-8"))
-            p.wait()
+            _ = p.wait()
         case _:
-            raise Exception(f"Copying to clipboard on {system} is unimplemented.")
+            raise RuntimeError(f"Copying to clipboard on {system} is unimplemented.")
 
 
-def cpp(v: Any):
+def cpp[T](v: T) -> T:
     text = str(v)
     copy(text)
     print(text)
+    return v

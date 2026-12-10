@@ -1,18 +1,12 @@
-import functools
 import itertools
-import math
 import re
-from collections import Counter, defaultdict, deque
+from collections import deque
 from collections.abc import Sequence
-from copy import copy, deepcopy
-from dataclasses import dataclass
 
-import util
 from aocd.models import Puzzle
-from util import Vec2, Vec3, cpp, ints
+from util import ints
 
 puzzle = Puzzle(2026, int("05"))
-example = """[9] [*9] [/2] [1->9] [oct] [bksp]"""
 
 
 def press_btns(btns: Sequence[str]) -> int:
@@ -82,17 +76,12 @@ def solve_b(input: str):
 
 
 def solve(input: str):
-    combos = {}
+    combos: dict[int, tuple[str, ...]] = {}
 
     for btns in itertools.product(input.split(" "), repeat=3):
         combos[press_btns(btns)] = btns
-    for combo in sorted(combos.items()):
-        print(combo)
     return sum(int(combo) for combo in combos)
 
 
-cpp(solve(example))
-print(press_btns(["[9]", "[oct]", "[/2]"]))
 puzzle.answer_a = solve(puzzle.input_data)
-# cpp(solve(puzzle.input_data))
 puzzle.answer_b = solve_b(puzzle.input_data)
