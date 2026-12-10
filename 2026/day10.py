@@ -3,16 +3,18 @@ from util import Grid, Heap, Vec2
 
 puzzle = Puzzle(2026, int("10"))
 
+type CostGrid = Grid[tuple[int, Vec2[int]]]
 
-def search_costs(g: Grid[str]) -> Grid[tuple[int, Vec2[int]]]:
-    cost_grid: Grid[tuple[int, Vec2[int]]] = g.map(lambda _: (-1, Vec2(-1, -1)))
+
+def cost_grid(g: Grid[str]) -> CostGrid:
+    cg: CostGrid = g.map(lambda _: (-1, Vec2(-1, -1)))
     for goal in map(Vec2, g.find_value("S")):
         q = Heap([(0, goal)])
         visited = {goal}
 
         while q:
             cost, pos = q.pop()
-            cost_grid[pos] = cost, goal
+            cg[pos] = cost, goal
 
             for n in map(Vec2, g.neighbours4(pos.tup)):
                 if g[n] == "#":
@@ -23,18 +25,16 @@ def search_costs(g: Grid[str]) -> Grid[tuple[int, Vec2[int]]]:
 
                 visited.add(n)
                 q.push((cost + 1, n))
-    return cost_grid
+    return cg
 
 
-def search_b(g: Grid[str], cost_grid: Grid[tuple[int, Vec2[int]]]) -> int:
-    robo_starts, robo_goals = zip(
-        *((Vec2(p), cost_grid[p][1]) for p in g.find_value("@"))
-    )
+def search_b(g: Grid[str], cg: CostGrid) -> int:
+    robo_starts, robo_goals = zip(*((Vec2(p), cg[p][1]) for p in g.find_value("@")))
     q = Heap[tuple[int, int, tuple[Vec2[int], ...]]]([(0, 0, robo_starts)])
     visited = {robo_starts}
 
     def heur(robots: tuple[Vec2[int], ...]) -> int:
-        return max(cost_grid[r][0] for r in robots)
+        return max(cg[r][0] for r in robots)
 
     while q:
         _heur, cost, robots = q.pop()
@@ -62,7 +62,7 @@ def solve(input: str):
     p2 = 1
     for problem in input.split("\n\n"):
         g = Grid.from_lines(problem)
-        cg = search_costs(g)
+        cg = cost_grid(g)
         p1 *= sum(cg[p][0] for p in g.find_value("@"))
         p2 *= search_b(g, cg)
 
