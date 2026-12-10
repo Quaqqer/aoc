@@ -4,37 +4,15 @@ from util import Grid, Heap, Vec2
 puzzle = Puzzle(2026, int("10"))
 
 
-def search_a(g: Grid[str], start: tuple[int, int]) -> tuple[int, tuple[int, int]]:
-    q = Heap[tuple[int, tuple[int, int], tuple[tuple[int, int], ...]]](
-        [(0, start, (start,))]
-    )
-    visited = {start}
-
-    while q:
-        cost, pos, path = q.pop()
-
-        if g[pos] == "S":
-            return cost, pos
-
-        for n in g.neighbours4(pos):
-            if g[n] == "#":
-                continue
-
-            if n not in visited:
-                q.push((cost + 1, n, path + (n,)))
-                visited.add(n)
-    assert False
-
-
-def search_costs(g: Grid[str], robo_dict: dict[Vec2[int], Vec2[int]]) -> Grid[int]:
-    cost_grid = g.map(lambda _: -1)
-    for goal in robo_dict.values():
+def search_costs(g: Grid[str]) -> Grid[tuple[int, Vec2[int]]]:
+    cost_grid: Grid[tuple[int, Vec2[int]]] = g.map(lambda _: (-1, Vec2(-1, -1)))
+    for goal in map(Vec2, g.find_value("S")):
         q = Heap([(0, goal)])
         visited = {goal}
 
         while q:
             cost, pos = q.pop()
-            cost_grid[pos] = cost
+            cost_grid[pos] = cost, goal
 
             for n in map(Vec2, g.neighbours4(pos.tup)):
                 if g[n] == "#":
@@ -48,15 +26,15 @@ def search_costs(g: Grid[str], robo_dict: dict[Vec2[int], Vec2[int]]) -> Grid[in
     return cost_grid
 
 
-def search_b(g: Grid[str], robo_dict: dict[Vec2[int], Vec2[int]]) -> int:
-    robo_starts, robo_goals = zip(*robo_dict.items())
+def search_b(g: Grid[str], cost_grid: Grid[tuple[int, Vec2[int]]]) -> int:
+    robo_starts, robo_goals = zip(
+        *((Vec2(p), cost_grid[p][1]) for p in g.find_value("@"))
+    )
     q = Heap[tuple[int, int, tuple[Vec2[int], ...]]]([(0, 0, robo_starts)])
     visited = {robo_starts}
 
-    cost_grid = search_costs(g, robo_dict)
-
     def heur(robots: tuple[Vec2[int], ...]) -> int:
-        return max(cost_grid[r] for r in robots)
+        return max(cost_grid[r][0] for r in robots)
 
     while q:
         _heur, cost, robots = q.pop()
@@ -84,14 +62,9 @@ def solve(input: str):
     p2 = 1
     for problem in input.split("\n\n"):
         g = Grid.from_lines(problem)
-        s1 = 0
-        robo_goals: dict[Vec2[int], Vec2[int]] = {}
-        for robot in g.find_value("@"):
-            cost, goal = search_a(g, robot)
-            robo_goals[Vec2(robot)] = Vec2(goal)
-            s1 += cost
-        p1 *= s1
-        p2 *= search_b(g, robo_goals)
+        cg = search_costs(g)
+        p1 *= sum(cg[p][0] for p in g.find_value("@"))
+        p2 *= search_b(g, cg)
 
     return p1, p2
 
