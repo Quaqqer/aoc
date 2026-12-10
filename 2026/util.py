@@ -20,14 +20,7 @@ from typing import (
 
 
 class SupportsLT(Protocol):
-    def __lt__(self, other: Self) -> bool: ...
-
-
-class SupportsGT(Protocol):
-    def __gt__(self, other: Self) -> bool: ...
-
-
-type SupportsComparison = SupportsLT | SupportsGT
+    def __lt__(self, other: Self, /) -> bool: ...
 
 
 type Coord = tuple[int, int]
@@ -837,9 +830,9 @@ def sliding_window[T](iterable: Iterable[T], size: int) -> Iterable[tuple[T, ...
             break
 
 
-class Heap[T: SupportsComparison]:
-    def __init__(self, iterable: Iterable[T] = []):
-        self.__queue = list(iterable)
+class Heap[T: SupportsLT]:
+    def __init__(self, iterable: Iterable[T] | None = None):
+        self.__queue = list(iterable) if iterable is not None else []
         heapq.heapify(self.__queue)
 
     def push(self, v: T):
