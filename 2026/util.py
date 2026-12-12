@@ -610,14 +610,21 @@ class Vec2[T: int | float]:
     def __div__(self, other: Vec2[T]) -> Vec2[float]:
         return Vec2(self.__x / other.__x, self.__y / other.__y)
 
-    def __floordiv__(self, other: Vec2[int]) -> Vec2[int]:
-        return Vec2(self.__x // other.__x, self.__y // other.__y)  # pyright: ignore[reportReturnType]
+    def __floordiv__(self, other: Vec2[int] | int) -> Vec2[int]:
+        match other:
+            case int(v):
+                return Vec2(self.__x // v, self.__y // v)  # pyright: ignore[reportReturnType]
+            case Vec2(x, y):
+                return Vec2(self.__x // x, self.__y // y)  # pyright: ignore[reportReturnType]
 
     def __lt__(self, other: Vec2[T]) -> bool:
         return self.to_tuple() < other.to_tuple()
 
     def __le__(self, other: Vec2[T]) -> bool:
         return self.to_tuple() <= other.to_tuple()
+
+    def __neg__(self) -> Vec2[T]:
+        return Vec2(-self.x, -self.y)  # pyright: ignore[reportReturnType]
 
     @override
     def __eq__(self, other: object) -> bool:
@@ -701,6 +708,22 @@ class Vec2[T: int | float]:
             Vec2(0, -1),
             Vec2(1, -1),
         )
+
+    @staticmethod
+    def up() -> Vec2[int]:
+        return Vec2(0, -1)
+
+    @staticmethod
+    def down() -> Vec2[int]:
+        return Vec2(0, 1)
+
+    @staticmethod
+    def left() -> Vec2[int]:
+        return Vec2(-1, 0)
+
+    @staticmethod
+    def right() -> Vec2[int]:
+        return Vec2(1, 0)
 
 
 class Vec3[T: int | float]:
